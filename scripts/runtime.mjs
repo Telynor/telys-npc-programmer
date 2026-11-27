@@ -1,4 +1,5 @@
 import {ID, HSR, defaultProgram, matches, validateProgram, damageLoss} from "./core.mjs";
+import {isSequenceItem} from "./sequence-items.mjs";
 const pending = new Map(), calculations = new WeakMap();
 const sequencesRunning = new Set(), rulesRunning = new Set(), seenWorkflows = new WeakSet();
 const esc = s => foundry.utils.escapeHTML(String(s ?? ""));
@@ -15,6 +16,7 @@ export async function useOwnedItem(actor, itemId, activityId="", targets=[]) {
   if (!game.user.isGM) throw new Error("Only a GM can run NPC programs.");
   const item = actor.items.get(itemId);
   if (!item) throw new Error("An action references an item no longer on this NPC.");
+  if(isSequenceItem(item))throw new Error("A generated sequence action cannot be used as a step or follow-up inside another sequence.");
   const activities = item.system.activities;
   const activity = activityId ? activities?.get(activityId) : null;
   if (activityId && !activity) throw new Error(`${item.name}: selected activity no longer exists.`);
@@ -24,15 +26,15 @@ export async function useOwnedItem(actor, itemId, activityId="", targets=[]) {
   if (midi?.completeItemUse) return midi.completeItemUse(item.uuid, {midiOptions:{targetUuids}}, {}, {});
   throw new Error("Enable Midi-QOL to run completed action sequences and conditional damage. You can still build NPCs and use their items normally.");
 }
-export async function runSequence(actor, id, {cancelled=()=>false}={}) {
+export async function runSequence(actor, id, {cancelled=()=>false,targets:chosenTargets}={}) {
   const program = programOf(actor);
   if (!program.enabled) throw new Error("This NPC's program is disabled.");
-  const errors = validateProgram(program, new Set(actor.items.map(i=>i.id)));
+  const errors = validateProgram(program, new Set(actor.items.filter(i=>!isSequenceItem(i)).map(i=>i.id)));
   if (errors.length) throw new Error(errors.join(" "));
   const sequence = program.sequences.find(s=>s.id===id);
   if (!sequence) throw new Error("Sequence not found.");
   if (sequencesRunning.has(actor.uuid)) throw new Error("A sequence is already running for this NPC.");
-  const targets = [...game.user.targets];
+  const targets = [...chosenTargets??game.user.targets];
   if (!targets.length) throw new Error("Target the creature(s) first. Targets stay the same throughout the sequence.");
   sequencesRunning.add(actor.uuid);
   try {
@@ -135,6 +137,22 @@ async function incoming(actor, before, after, data) {
   if (before.value!==after.value) await dispatch({...context,event:"hpChanged"});
 }
 export function registerRuntime() {
+  const scheduled=new Set();
+  const useSequenceActivity=activity=>{
+    const item=activity?.item;
+    if(!isSequenceItem(item))return;
+    const actor=item.actor??item.parent,id=item.getFlag(ID,"sequenceId");
+    if(!game.user.isGM){ui.notifications.warn("Only a GM can run NPC sequences.");return false;}
+    const key=`${actor.uuid}:${id}`,targets=[...game.user.targets];
+    if(!scheduled.has(key)){
+      scheduled.add(key);
+      // Cancel the proxy's own workflow first, then execute its real dependent items.
+      setTimeout(()=>{safe(runSequence(actor,id,{targets}).finally(()=>scheduled.delete(key)));},0);
+    }
+    return false;
+  };
+  Hooks.on("midi-qol.preTargeting",context=>useSequenceActivity(context?.activity));
+  Hooks.on("dnd5e.preUseActivity",useSequenceActivity);
   Hooks.on("dnd5e.calculateDamage",(actor,damages,options)=> {
     calculations.set(options,{damageTypes:[...new Set(damages.filter(d=>d.value>0).map(d=>d.type))],vulnerabilities:vulnerabilityTypes(actor,damages),amount:damages.amount,suppress:Boolean(options[ID])});
   });

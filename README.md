@@ -1,4 +1,4 @@
-# Tely's NPC Programmer — v1.0.1
+# Tely's NPC Programmer — v1.0.2
 
 Build programmable D&D5e NPCs with action sequences, conditional effects, imported features, D&D defenses, Star Rail weaknesses, and private GM reminders.
 
@@ -55,7 +55,13 @@ self uses Frightful Presence
 
 The named item must already be on this NPC. This compiler accepts these specific sentence templates; use the IF/THEN controls for conditions rather than writing arbitrary prose. Duplicate item names require selection in the step editor.
 
-Save, target token(s), then click Run. All steps use the initially selected targets. Each Midi-QOL workflow completes before the next use. Normal dialogs, resources, spell slots, ammunition and system restrictions remain in effect. A cancelled/aborted use stops the sequence. Stop waits for the current action to finish. Maximum 20 repeats per step, 40 item uses per sequence.
+Saving now creates a native monster action feature for every sequence, using the sequence name (for example Multiattack). It appears under Actions on the NPC sheet and opens in the normal item sheet. Its description uses D&D5e inline links to the actual owned weapons, spells and selected activities. The actor name is resolved dynamically. These links use owned item IDs, so copying the NPC preserves its own dependencies instead of pointing back to the original actor.
+
+Saving again updates the generated feature in place. Deleting a sequence removes only its module-generated feature; manually added features are left alone. Existing saved sequences are upgraded automatically when an active GM opens the world, including synthetic actors when their scene loads. If a referenced item is missing, repair the sequence in the builder and save it.
+
+Save, target token(s), then click Run in the builder or use the generated action from the normal NPC sheet. The generated utility activity hands execution to the sequence; it does not roll a second placeholder attack. Generated sequence actions cannot be nested inside other sequences.
+
+ All steps use the initially selected targets. Each Midi-QOL workflow completes before the next use. Normal dialogs, resources, spell slots, ammunition and system restrictions remain in effect. A cancelled/aborted use stops the sequence. Stop waits for the current action to finish. Maximum 20 repeats per step, 40 item uses per sequence.
 
 Resources and action economy are governed by the item/system configuration; the module does not decide whether a custom combination is legal under D&D rules.
 
@@ -118,10 +124,14 @@ await api.runSequence(actor, program.sequences[0].id);
 
 ## Validation and limits
 
-Version 1.0.1 passed 17 automated logic and integration tests using Foundry/Midi-QOL stubs, including target-specific damage, missed attacks, defense-aware bonus damage, private reminders, sequence cancellation, effect expiry metadata, imported item references, folder persistence, and protection against stale HP saves. A browser smoke test was skipped because a browser binary was unavailable. This package has **not been run inside a live Foundry world**. Verify with a test NPC before using it in a session. Hooks and the actor/item APIs were checked against D&D5e release-5.3.3, release-6.0.6, Midi-QOL v14.0.8, and its dnd6 branch. Live-world validation remains outstanding.
+Version 1.0.2 passed 23 automated logic and integration tests using Foundry/Midi-QOL stubs, including target-specific damage, missed attacks, defense-aware bonus damage, private reminders, sequence cancellation, effect expiry metadata, imported item references, folder persistence, and protection against stale HP saves. A browser smoke test was skipped because a browser binary was unavailable. This package has **not been run inside a live Foundry world**. Verify with a test NPC before using it in a session. Hooks and the actor/item APIs were checked against D&D5e release-5.3.3, release-6.0.6, Midi-QOL v14.0.8, and its dnd6 branch. Live-world validation remains outstanding.
 
 No licensed compendium content is bundled. The module reads compendiums already available in your world.
 
 ## v1.0.1
 
 Fixed the system-version ceiling that prevented activation on D&D5e 6.0.6. The supported range now includes D&D5e 5.3.3 through 6.x. Reviewed damage hooks, activity use, owned-item data and ability-effect handling against the 6.0.6 system source and current Midi-QOL dnd6 integration. No world data migration is required.
+
+## v1.0.2
+
+Saving a sequence creates or updates a native NPC action feature with an ordinary item sheet, generated attack/spell description, and links to its owned dependencies. The generated action can run its dependent sequence from the NPC sheet. Existing saved sequences are upgraded on world/scene load. Repeated saves keep the same embedded item, and removing a sequence only removes its generated action.

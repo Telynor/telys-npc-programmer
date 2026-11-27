@@ -1,6 +1,7 @@
 import {ID} from "./core.mjs";
 import {NPCBuilder} from "./builder.mjs";
 import {registerRuntime,runSequence,programOf} from "./runtime.mjs";
+import {migrateSavedSequenceItems} from "./sequence-items.mjs";
 let builder;
 function open(actor) {
   if(!game.user.isGM)return ui.notifications.warn("Only GMs can program NPCs.");
@@ -12,10 +13,12 @@ function open(actor) {
 Hooks.once("init",()=> {
   game.settings.registerMenu(ID,"builder",{name:"NPC Programmer",label:"Open NPC Programmer",hint:"Build multiattacks, conditional effects, features and weaknesses.",icon:"fas fa-code-branch",type:NPCBuilder,restricted:true});
 });
-Hooks.once("ready",()=> {
+Hooks.once("ready",async()=> {
   game.modules.get(ID).api={open,runSequence,getProgram:programOf};
   if(game.system.id!=="dnd5e")ui.notifications.error("Tely's NPC Programmer requires the D&D5e system.");
+  await migrateSavedSequenceItems(game.actors);
 });
+Hooks.on("canvasReady",()=>migrateSavedSequenceItems((canvas.tokens?.placeables??[]).map(t=>t.actor).filter(a=>a?.isToken)));
 Hooks.on("getHeaderControlsApplicationV2",(application,controls)=> {
   const actor=application.document??application.actor;
   if(!game.user.isGM||actor?.documentName!=="Actor"||actor.type!=="npc")return;

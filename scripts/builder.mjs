@@ -1,5 +1,6 @@
 import {ID,HSR,EVENTS,CONDITIONS,ACTIONS,defaultProgram,newRule,featurePreset,parseSentence,validateProgram,remapReferences} from "./core.mjs";
 import {programOf,runSequence} from "./runtime.mjs";
+import {isSequenceItem,syncSequenceItems} from "./sequence-items.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 const esc = s=>foundry.utils.escapeHTML(String(s??""));
 const uid=()=>foundry.utils.randomID();
@@ -20,7 +21,7 @@ export class NPCBuilder extends HandlebarsApplicationMixin(ApplicationV2) {
     this.initialStats=foundry.utils.deepClone(this.model.stats);this.initialToughness=foundry.utils.deepClone(this.model.toughness);
     this.folderId=actor?.folder?.id??"";this.folderEdited=false;this.acEdited=false;this.dirty=false;
   }
-  get items(){return Object.fromEntries((this.actor?.items.contents??[]).map(i=>[i.id,i.name]));}
+  get items(){return Object.fromEntries((this.actor?.items.contents??[]).filter(i=>!isSequenceItem(i)).map(i=>[i.id,i.name]));}
   elements() {
     if(game.modules.get(HSR)?.active) {try{return game.settings.get(HSR,"elements")??[];}catch{}}
     return ["physical","fire","ice","lightning","wind","quantum","imaginary"].map(id=>({id,name:id[0].toUpperCase()+id.slice(1)}));
@@ -40,7 +41,7 @@ export class NPCBuilder extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   sequenceHTML() {
     const sequences=this.model.program.sequences;
-    return `<section class="tnp-notice">Target creatures, then run a saved sequence. Each use finishes before the next begins. Normal spell slots, ammunition, usage dialogs, saves and Midi-QOL settings apply. A cancelled use stops the sequence.</section>
+    return `<section class="tnp-notice">Saving creates a normal action feature on this NPC's sheet for each sequence, with linked weapons and spells in its description. Target creatures, then run from the sheet or here. Each use finishes before the next begins; normal resources and Midi-QOL settings apply.</section>
       <div class="tnp-toolbar">${button("addSequence","<i class='fas fa-plus'></i> New sequence")}${button("stop","Stop after current action",this.busy?"":"disabled")}</div>
       ${sequences.map((s,n)=>`<article class="tnp-card"><div class="tnp-row">${input(`program.sequences.${n}.name`,s.name)}${button("run","<i class='fas fa-play'></i> Run",`data-index="${n}" ${this.busy?"disabled":""}`)}${button("removeSequence","Delete",`data-index="${n}"`)}</div>
       <div class="tnp-sentence"><input data-sentence="${n}" placeholder="[name ref] makes 3 attacks with their Longsword">${button("sentence","Add sentence",`data-index="${n}"`)}</div>
@@ -105,7 +106,7 @@ export class NPCBuilder extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   async save() {
     if(!this.actor)throw new Error("Choose an NPC first.");
-    const errors=validateProgram(this.model.program,new Set(this.actor.items.map(i=>i.id)));
+    const errors=validateProgram(this.model.program,new Set(this.actor.items.filter(i=>!isSequenceItem(i)).map(i=>i.id)));
     if(errors.length)throw new Error(errors.join(" "));
     for(const r of this.model.program.rules)if(r.action==="extraDamage"&&!Roll.validate(r.formula))throw new Error(`${r.name}: invalid damage formula.`);
     const {stats,traits,toughness,program}=this.model;
@@ -122,6 +123,7 @@ export class NPCBuilder extends HandlebarsApplicationMixin(ApplicationV2) {
     const original=this.initialToughness??{};
     for(const key of ["enabled","current","max","weaknesses"])if(JSON.stringify(toughness[key])!==JSON.stringify(original[key]))updates[`flags.${HSR}.toughness.${key}`]=toughness[key];
     await this.actor.update(updates,{[ID]:true});
+    await syncSequenceItems(this.actor,program);
     this.loadActor(this.actor);this.acEdited=false;this.render();ui.notifications.info("NPC program saved.");
   }
   async importItem(document) {
@@ -158,7 +160,7 @@ export class NPCBuilder extends HandlebarsApplicationMixin(ApplicationV2) {
       case "addStep":p.sequences[n].steps.push({itemId:"",activityId:"",count:1});this.dirty=true;break;
       case "removeStep":p.sequences[n].steps.splice(k,1);this.dirty=true;break;
       case "moveStep":if(k>0)[p.sequences[n].steps[k-1],p.sequences[n].steps[k]]=[p.sequences[n].steps[k],p.sequences[n].steps[k-1]];this.dirty=true;break;
-      case "sentence":{const el=this.element.querySelector(`[data-sentence="${n}"]`);p.sequences[n].steps.push(parseSentence(el.value,this.actor.name,this.actor.items.contents));this.dirty=true;break;}
+      case "sentence":{const el=this.element.querySelector(`[data-sentence="${n}"]`);p.sequences[n].steps.push(parseSentence(el.value,this.actor.name,this.actor.items.contents.filter(i=>!isSequenceItem(i))));this.dirty=true;break;}
       case "addRule":p.rules.push(newRule(uid()));this.dirty=true;break;
       case "removeRule":p.rules.splice(n,1);this.dirty=true;break;
       case "featureRule":p.rules.push(featurePreset(this.actor.items.get(b.dataset.id),uid()));this.tab="rules";this.dirty=true;break;
