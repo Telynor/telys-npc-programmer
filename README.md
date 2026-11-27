@@ -1,8 +1,8 @@
-# Tely's NPC Programmer — v1.0.0
+# Tely's NPC Programmer — v1.0.1
 
 Build programmable D&D5e NPCs with action sequences, conditional effects, imported features, D&D defenses, Star Rail weaknesses, and private GM reminders.
 
-Designed for **Foundry VTT v14 and D&D5e 5.3.3**. Midi-QOL is required for completed action sequences, after-use rules, and conditional outgoing damage. Tely's Star Rail Ultimates is optional and handles toughness/break mechanics. No AI service or API key is needed.
+Designed for **Foundry VTT v14 and D&D5e 5.3.3–6.x** (including 6.0.6). Midi-QOL is required for completed action sequences, after-use rules, and conditional outgoing damage. Tely's Star Rail Ultimates is optional and handles toughness/break mechanics. No AI service or API key is needed.
 
 ## Installation
 
@@ -118,6 +118,10 @@ await api.runSequence(actor, program.sequences[0].id);
 
 ## Validation and limits
 
-Version 1.0.0 passed 16 automated logic and integration tests using Foundry/Midi-QOL stubs, including target-specific damage, missed attacks, defense-aware bonus damage, private reminders, sequence cancellation, effect expiry metadata, imported item references, folder persistence, and protection against stale HP saves. A browser smoke test was skipped because a browser binary was unavailable. This package has **not been run inside a live Foundry world**. Verify with a test NPC before using it in a session. Hooks were checked against D&D5e release-5.3.3 and Midi-QOL v14.0.8 source; other versions may require adjustments.
+Version 1.0.1 passed 17 automated logic and integration tests using Foundry/Midi-QOL stubs, including target-specific damage, missed attacks, defense-aware bonus damage, private reminders, sequence cancellation, effect expiry metadata, imported item references, folder persistence, and protection against stale HP saves. A browser smoke test was skipped because a browser binary was unavailable. This package has **not been run inside a live Foundry world**. Verify with a test NPC before using it in a session. Hooks and the actor/item APIs were checked against D&D5e release-5.3.3, release-6.0.6, Midi-QOL v14.0.8, and its dnd6 branch. Live-world validation remains outstanding.
 
 No licensed compendium content is bundled. The module reads compendiums already available in your world.
+
+## v1.0.1
+
+Fixed the system-version ceiling that prevented activation on D&D5e 6.0.6. The supported range now includes D&D5e 5.3.3 through 6.x. Reviewed damage hooks, activity use, owned-item data and ability-effect handling against the 6.0.6 system source and current Midi-QOL dnd6 integration. No world data migration is required.
